@@ -20,7 +20,15 @@
     <Version>0.1.0</Version>
     <AssemblyTitle>WASDNav</AssemblyTitle>
     <Product>WASDNav</Product>
+    <ApplicationIcon>Assets\WASDNav.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\WASDNav.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Remove="Assets\AppIcon.png;Assets\icon-preview.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />

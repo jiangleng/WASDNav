@@ -82,7 +82,8 @@ public sealed class TrayIcon : IDisposable
             return;
         }
 
-        _hIcon = Win32.LoadIconW(IntPtr.Zero, Win32.IDI_APPLICATION);
+        _hIcon = LoadAppIcon();
+        if (_hIcon == IntPtr.Zero) _hIcon = Win32.LoadIconW(IntPtr.Zero, Win32.IDI_APPLICATION);
         if (!AddIcon()) Log.Write("Shell_NotifyIcon NIM_ADD failed: " + Marshal.GetLastWin32Error());
 
         _ready.Set();
@@ -94,6 +95,25 @@ public sealed class TrayIcon : IDisposable
         }
 
         Log.Write("Tray thread exited.");
+    }
+
+    private static IntPtr LoadAppIcon()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "WASDNav.ico");
+            if (!File.Exists(path)) return IntPtr.Zero;
+            int cx = Win32.GetSystemMetrics(Win32.SM_CXSMICON);
+            int cy = Win32.GetSystemMetrics(Win32.SM_CYSMICON);
+            var h = Win32.LoadImageW(IntPtr.Zero, path, Win32.IMAGE_ICON, cx, cy, Win32.LR_LOADFROMFILE);
+            if (h == IntPtr.Zero) Log.Write("LoadImageW(Assets/WASDNav.ico) failed: " + Marshal.GetLastWin32Error());
+            return h;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("LoadAppIcon failed: " + ex.Message);
+            return IntPtr.Zero;
+        }
     }
 
     private Win32.NOTIFYICONDATA BuildData(uint flags)

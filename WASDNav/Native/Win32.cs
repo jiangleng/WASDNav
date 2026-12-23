@@ -140,6 +140,10 @@ internal static class Win32
     public const uint TPM_NONOTIFY = 0x80;
 
     public static readonly IntPtr IDI_APPLICATION = (IntPtr)32512;
+    public const uint IMAGE_ICON = 1;
+    public const uint LR_LOADFROMFILE = 0x00000010;
+    public const int SM_CXSMICON = 49;
+    public const int SM_CYSMICON = 50;
     public static readonly IntPtr HWND_MESSAGE = (IntPtr)(-3);
 
     public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000;
@@ -256,6 +260,16 @@ internal static class Win32
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr LoadImageW(IntPtr hInstance, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("user32.dll")]
     public static extern IntPtr CreatePopupMenu();

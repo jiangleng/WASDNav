@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
 
         try { SystemBackdrop = new MicaBackdrop(); } catch { }
 
+        SetWindowIcon();
         AppWindow.Resize(new SizeInt32(560, 860));
         CenterOnScreen();
         AppWindow.Closing += OnClosing;
@@ -52,6 +53,19 @@ public sealed partial class MainWindow : Window
             (Application.Current as App)?.UpdateTrayTip();
         };
         _timer.Start();
+    }
+
+    private void SetWindowIcon()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "WASDNav.ico");
+            if (File.Exists(path)) AppWindow.SetIcon(path);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("SetWindowIcon failed: " + ex.Message);
+        }
     }
 
     private void CenterOnScreen()

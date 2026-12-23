@@ -30,6 +30,20 @@ Windows 上按住鼠标左键不动（**或按住你自定义的任意一个键*
 - 触发键本身在按住期间会被吞掉（不会输入字符），用于避免按住触发键时误输入；只按一下很短也不会输入该键。
 - 在输入框里按住左键导航时，程序会替目标程序补发一次「左键抬起」让控件退出鼠标捕获（否则文字控件在按住鼠标期间会忽略方向键）。因此如果按住的是按钮这类控件，导航期间目标程序会提前收到一次点击；松开左键时的那次抬起会被吞掉避免重复触发。
 
+## 图标
+
+设计：深蓝圆角磁贴 + 四支向外指的圆角箭头键帽，分别写着 **W / A / S / D**，中心一颗暖色圆点（按下/激活的提示）。在 48px 以下（任务栏、托盘）自动省去字母，只保留箭头十字，保证小尺寸清晰。
+
+- 源文件与产物：`WASDNav\Assets\WASDNav.ico`（16/20/24/32/40/48/64/128/256 多尺寸，≤48 为 32bpp DIB，≥64 为 PNG 条目）
+- 效果预览：`WASDNav\Assets\icon-preview.png`（浅色/深色背景 + 多尺寸），大图 `WASDNav\Assets\AppIcon.png`（512px）
+- 已接入：exe 图标（csproj `ApplicationIcon`）、窗口/任务栏图标（`AppWindow.SetIcon`）、托盘图标（`LoadImageW` 读 `Assets\WASDNav.ico`，失败回退系统默认图标）
+- 重新生成：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1   # 用 GDI+ 渲染各尺寸到 .icon-build\
+python tools\pack-ico.py .icon-build WASDNav\Assets\WASDNav.ico  # 打包多尺寸 ICO
+```
+
 ## 构建
 
 需要 .NET 8 SDK + Windows 10/11（x64）。
@@ -50,6 +64,10 @@ D:\ai\wasd\
 ├─ WASDNav.sln
 ├─ WASDNav\
 │  ├─ WASDNav.csproj           # WinUI 3, WindowsPackageType=None, SelfContained
+│  ├─ Assets\
+│  │  ├─ WASDNav.ico           # 应用图标（多尺寸）
+│  │  ├─ AppIcon.png           # 512px 图标大图
+│  │  └─ icon-preview.png      # 浅色/深色多尺寸预览图
 │  ├─ app.manifest             # PerMonitorV2 DPI, asInvoker
 │  ├─ App.xaml / App.xaml.cs    # 单实例、装配 hook/tray/window、--minimized 启动
 │  ├─ Core\
@@ -69,6 +87,9 @@ D:\ai\wasd\
 │  └─ UI\
 │     ├─ MainWindow.xaml       # Mica 设置面板
 │     └─ MainWindow.xaml.cs
+├─ tools\
+│  ├─ make-icon.ps1            # 图标 GDI+ 渲染脚本
+│  └─ pack-ico.py              # 多尺寸 ICO 打包脚本
 └─ dist\                       # 可直接运行的 Release 自包含输出
 ```
 
