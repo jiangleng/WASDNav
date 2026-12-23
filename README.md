@@ -1,0 +1,84 @@
+# WASDNav
+
+Windows 上按住鼠标左键不动（**或按住你自定义的任意一个键**）、再用 `W/A/S/D` 当作方向键（↑←↓→）的小工具。界面用 **WinUI 3**（Windows App SDK，C#，net8.0），底层用 Win32 低级键盘/鼠标钩子 + `SendInput` 扫描码。
+
+## 行为
+
+- 按住鼠标左键并**静止**（默认 150 ms）→ 进入导航模式：`W=↑ A=← S=↓ D=→`
+- 鼠标移动超过容差（默认 4 px）→ 本次按下视为拖拽/框选，不进入导航模式
+- 快速点击（未达到静止阈值）→ 永不触发
+- 松开左键 → 立即退出导航模式；已经被接管的按键在 keyup 时一定会补发箭头抬起，不会粘键
+- 按住 WASD 不放时，系统的按键重复会自然带出方向键连发（不需要自建定时器）
+- **自定义触发键**：在设置里点击「设置触发按键」，按下任意一个键（空格、右 Ctrl、F1…；Esc 取消）即生效——按住这个键时 `W/A/S/D` 变成方向键，松开即恢复打字
+- 两种触发方式（鼠标静止 / 触发按键）可各自开关，任意一种满足即可进入导航模式
+
+## 使用
+
+直接运行 `dist\WASDNav.exe`（自包含，无需安装 Windows App SDK 运行时，目标 Windows 10 1809+ / Windows 11 x64）。
+
+- 首次启动显示设置窗口：总开关、「触发方式」区（鼠标左键静止开关 / 自定义触发按键的捕获与清除）、静止阈值（50–500 ms）、位移容差（1–20 px）、开机自启、映射预览、实时状态指示
+- 关闭窗口 = 最小化到系统托盘
+- 托盘图标：左键单击打开设置；右键菜单可「打开设置 / 启用 WASD 导航 / 退出」
+- 配置保存于 `%LOCALAPPDATA%\WASDNav\settings.json`，日志在 `%LOCALAPPDATA%\WASDNav\log.txt`
+
+## 已知限制
+
+- 钩子以普通权限运行（`asInvoker`）：**只在非管理员窗口生效**。如果需要在管理员程序里使用，请以管理员身份运行本程序（`app.manifest` 里可自行改成 `requireAdministrator`）。
+- 没有做按应用白名单/黑名单（第二阶段可加）。
+- 干净屏幕状态下没有 HUD 悬浮窗，生效状态通过托盘提示/设置窗口状态灯显示。
+- 仅支持 W/A/S/D 四个键的方向映射（不支持 Q/E 翻页等扩展键）。
+- 触发键本身在按住期间会被吞掉（不会输入字符），用于避免按住触发键时误输入；只按一下很短也不会输入该键。
+- 在输入框里按住左键导航时，程序会替目标程序补发一次「左键抬起」让控件退出鼠标捕获（否则文字控件在按住鼠标期间会忽略方向键）。因此如果按住的是按钮这类控件，导航期间目标程序会提前收到一次点击；松开左键时的那次抬起会被吞掉避免重复触发。
+
+## 构建
+
+需要 .NET 8 SDK + Windows 10/11（x64）。
+
+```powershell
+cd D:\ai\wasd
+dotnet build WASDNav\WASDNav.csproj -c Debug
+dotnet build WASDNav\WASDNav.csproj -c Release
+# 产物在 WASDNav\bin\Release\net8.0-windows10.0.19041.0\win-x64\
+```
+
+注意：直接用 `dotnet publish` 会丢掉 `App.xbf` / `WASDNav.pri` 导致运行时 XAML 解析失败，所以发布包直接拷贝 Release 构建输出目录（`dist\` 就是这么来的）。
+
+## 项目结构
+
+```
+D:\ai\wasd\
+├─ WASDNav.sln
+├─ WASDNav\
+│  ├─ WASDNav.csproj           # WinUI 3, WindowsPackageType=None, SelfContained
+│  ├─ app.manifest             # PerMonitorV2 DPI, asInvoker
+│  ├─ App.xaml / App.xaml.cs    # 单实例、装配 hook/tray/window、--minimized 启动
+│  ├─ Core\
+│  │  ├─ AppSettings.cs        # 配置 JSON 持久化 + 开机自启联动
+│  │  ├─ MouseStateTracker.cs  # 15ms 轮询左键：按下时刻/位移/Armed 判定
+│  │  ├─ KeyNames.cs           # 虚拟键码 → 显示名（Space/右 Alt/F1…）
+│  │  ├─ StartupManager.cs     # HKCU\...\Run 注册表
+│  │  └─ Log.cs
+│  ├─ Native\
+│  │  ├─ Win32.cs              # P/Invoke 声明
+│  │  ├─ KeyboardHook.cs       # WH_KEYBOARD_LL + 独立消息循环线程
+│  │  ├─ MouseHook.cs          # WH_MOUSE_LL：物理左键状态，吞掉重复的抬起
+│  │  ├─ InputSender.cs        # SendInput 扫描码发方向键 / 补发左键抬起
+│  │  └─ TrayIcon.cs           # Shell_NotifyIcon + 隐藏窗口 + 右键菜单
+│  ├─ Services\
+│  │  └─ InputService.cs       # 装配 hook/tracker，吞键与补发 keyup
+│  └─ UI\
+│     ├─ MainWindow.xaml       # Mica 设置面板
+│     └─ MainWindow.xaml.cs
+└─ dist\                       # 可直接运行的 Release 自包含输出
+```
+
+## 验证记录
+
+用注入式测试脚本（已删除）在真实运行的本程序上验证过：
+
+1. 按住左键静止 150 ms 以上按 W/A/S/D → 输出 ↑←↓→（扫描码 0x48/0x4B/0x50/0x4D，带 extended 标记），且前台 TextBox 里没有键入任何字母（原键被吞掉）
+2. 按住左键拖动超过容差后按 W → 不产生方向键，W 正常输入
+3. 快速点击后按 W → 不产生方向键，W 正常输入
+4. 先松开左键再松开 W → 方向键按下/抬起成对发出，不粘键
+5. 输入框（WinForms TextBox / RichTextBox）里按住左键静止后按 A → 光标左移一格并停在目标位置，不再跳回鼠标处（已修复：首次导航前补发左键抬起，并吞掉松开时的重复抬起）
+6. 触发键设为空格时：按住空格 + A → 光标左移一格（发出 ↓0x41 ↓0x25 后成对抬起），文本框内容不变（空格被吞掉）；按住空格 + D → 光标右移一格；松开空格后按 D → 正常输入，不产生方向键；关闭鼠标触发后单靠按键触发同样生效
