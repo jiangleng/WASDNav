@@ -5,3 +5,7 @@ dist/
 *.user
 
 .icon-build/
+
+installer/Output/
+*.raw
+WASDNav-v*.zip

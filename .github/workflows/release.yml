@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}".TrimStart("v")
+          } else {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+') { throw "Invalid version '$v'" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=v$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build (Release)
+        shell: pwsh
+        run: |
+          dotnet build WASDNav\WASDNav.csproj -c Release --nologo -p:Version=${{ steps.ver.outputs.version }}
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
+
+      - name: Stage dist
+        shell: pwsh
+        run: |
+          $src = "WASDNav\bin\Release\net8.0-windows10.0.19041.0\win-x64"
+          if (Test-Path dist) { Remove-Item dist -Recurse -Force }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item "$src\*" dist -Recurse -Force
+
+          # Sanity checks: unpackaged WinUI 3 output must keep XAML resources and runtime DLLs.
+          foreach ($f in "WASDNav.exe", "App.xbf", "WASDNav.pri", "Microsoft.WindowsAppRuntime.dll", "Assets\WASDNav.ico") {
+            if (-not (Test-Path "dist\$f")) { throw "Missing $f in staged dist" }
+          }
+
+          $ver = "${{ steps.ver.outputs.version }}"
+          $zip = "WASDNav-v$ver-win-x64.zip"
+          Compress-Archive -Path "dist\*" -DestinationPath $zip -CompressionLevel Optimal
+          Get-ChildItem $zip | Select-Object Name, Length
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $ver = "${{ steps.ver.outputs.version }}"
+          & $iscc "/DAppVersion=$ver" "/DSourceDir=$PWD\dist" "installer\WASDNav.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          $setup = "installer\Output\WASDNav-Setup-$ver.exe"
+          if (-not (Test-Path $setup)) { throw "Installer not produced: $setup" }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $setup -Leaf)" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii -Append
+          Get-Content "SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: WASDNav v${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          files: |
+            WASDNav-v${{ steps.ver.outputs.version }}-win-x64.zip
+            installer/Output/WASDNav-Setup-${{ steps.ver.outputs.version }}.exe
+            SHA256SUMS.txt

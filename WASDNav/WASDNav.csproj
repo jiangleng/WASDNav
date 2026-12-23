@@ -17,11 +17,23 @@
     <SelfContained>true</SelfContained>
     <EnableMsixTooling>false</EnableMsixTooling>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <AssemblyTitle>WASDNav</AssemblyTitle>
     <Product>WASDNav</Product>
+    <Description>按住鼠标左键静止（或自定义触发键）时把 WASD 当作方向键的 Windows 小工具</Description>
+    <Copyright>Copyright (c) 2026 jiangleng</Copyright>
+    <RepositoryUrl>https://github.com/jiangleng/WASDNav</RepositoryUrl>
     <ApplicationIcon>Assets\WASDNav.ico</ApplicationIcon>
+    <!-- 本应用不使用 Windows AI / Windows ML，关闭自包含 ML 自动初始化并剔除大体积运行时（onnxruntime / DirectML，约 40MB） -->
+    <DisableWindowsAppSDKMLAutoInitialize>true</DisableWindowsAppSDKMLAutoInitialize>
   </PropertyGroup>
+
+  <Target Name="WASDNavTrimMLPayload" AfterTargets="Build">
+    <ItemGroup>
+      <WASDNavMLPayload Include="$(OutDir)onnxruntime.dll;$(OutDir)onnxruntime_providers_shared.dll;$(OutDir)DirectML.dll;$(OutDir)Microsoft.ML.OnnxRuntime.dll" />
+    </ItemGroup>
+    <Delete Files="@(WASDNavMLPayload)" />
+  </Target>
 
   <ItemGroup>
     <Content Include="Assets\WASDNav.ico">
