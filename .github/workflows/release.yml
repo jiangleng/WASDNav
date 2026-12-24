@@ -89,12 +89,39 @@ jobs:
           "$hash  $(Split-Path $setup -Leaf)" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii -Append
           Get-Content "SHA256SUMS.txt"
 
+      - name: Prepare release notes
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $changelog = Get-Content CHANGELOG.md -Raw -Encoding UTF8
+          $pattern = "(?ms)^##\s+\[v?$([regex]::Escape($ver))\][^\r\n]*.*?(?=^##\s|^\[[^\]]+\]:|\z)"
+          $m = [regex]::Match($changelog, $pattern)
+          if ($m.Success) {
+            $section = $m.Value.Trim()
+          } else {
+            Write-Warning "No CHANGELOG.md section found for $ver; falling back to minimal notes."
+            $section = "## v$ver`n`n本版本未在 CHANGELOG.md 中找到对应章节，请查看提交记录。"
+          }
+          $footer = @(
+            ''
+            '---'
+            ''
+            '### 下载'
+            '- **安装包（推荐）**：`WASDNav-Setup-__VER__.exe` —— 双击安装，支持开始菜单/桌面快捷方式、卸载、可选开机自启'
+            '- **绿色版**：`WASDNav-v__VER__-win-x64.zip` —— 解压即用'
+            '- 校验值：`SHA256SUMS.txt`'
+            '- 完整历史记录：[CHANGELOG.md](https://github.com/jiangleng/WASDNav/blob/main/CHANGELOG.md)'
+          ) -join "`n"
+          $notes = $section + "`n" + $footer.Replace('__VER__', $ver)
+          $notes | Out-File -FilePath release-notes.md -Encoding utf8
+          Get-Content release-notes.md -Encoding UTF8
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: WASDNav v${{ steps.ver.outputs.version }}
-          generate_release_notes: true
+          body_path: release-notes.md
           files: |
             WASDNav-v${{ steps.ver.outputs.version }}-win-x64.zip
             installer/Output/WASDNav-Setup-${{ steps.ver.outputs.version }}.exe

@@ -90,16 +90,31 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -SkipBuild  #
 1. `dotnet build -c Release -p:Version=<版本>`
 2. 把构建输出同步成 `dist\` 并打绿色版 `WASDNav-v<版本>-win-x64.zip`
 3. 用 Inno Setup 生成 `WASDNav-Setup-<版本>.exe`
-4. 生成 `SHA256SUMS.txt`，创建 GitHub Release 并上传以上三个文件（Release Notes 自动生成）
+4. 生成 `SHA256SUMS.txt`，创建 GitHub Release 并上传以上三个文件
+
+**Release 说明来自 `CHANGELOG.md`**：workflow 会从 `CHANGELOG.md` 中提取 `## [<版本>] - YYYY-MM-DD` 这一节作为 Release 正文，并自动追加下载说明（安装包 / 绿色版 / 校验值）。所以发版前先在 `CHANGELOG.md` 顶部新增一节，用 `### 新增` / `### 修复` / `### 改进` 分类写好本次变更：
+
+```markdown
+## [1.1.0] - 2026-12-30
+
+### 新增
+- ...
+
+### 修复
+- ...
+
+### 改进
+- ...
+```
 
 发版只需：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-（记得先把 csproj 里的 `<Version>` 改成同版本并提交；workflow 会用标签版本覆盖编译版本号。）
+（记得先把 csproj 里的 `<Version>` 改成同版本、并在 `CHANGELOG.md` 写好该版本一节后一起提交；workflow 会用标签版本覆盖编译版本号。若 `CHANGELOG.md` 缺少该版本节，Release 正文会给出提示而不是报错。）
 
 ## 项目结构
 
